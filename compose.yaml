@@ -1,0 +1,42 @@
+name: teca
+services:
+  teca:
+    image: teca-local:1.0.0
+    build: .
+    pull_policy: never
+    restart: "no"
+    init: true
+    ports:
+      - "127.0.0.1:${TECA_PORT:-8731}:8000"
+    environment:
+      HOST_DATA: ${TECA_DATA:?Esegui Setup.ps1}
+      HOST_SOURCE: ${TECA_SOURCE:?Esegui Setup.ps1}
+      HOST_BACK: ${TECA_BACK:?Esegui Setup.ps1}
+      TECA_SOURCE_ID: ${TECA_SOURCE_ID:-primary}
+      TZ: Europe/Rome
+    volumes:
+      - type: bind
+        source: ${TECA_SOURCE}
+        target: /source
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${TECA_DATA}
+        target: /data
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${TECA_BACK}
+        target: /backups
+        bind: {create_host_path: false}
+    read_only: true
+    tmpfs:
+      - /tmp:size=650m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=6)"]
+      interval: 12s
+      timeout: 8s
+      retries: 5
+      start_period: 12s
+    stop_grace_period: 30s

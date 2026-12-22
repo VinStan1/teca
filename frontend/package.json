@@ -1,0 +1,24 @@
+{
+  "name": "teca",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vue-tsc --noEmit && vite build",
+    "test": "vitest run",
+    "lint": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "vue": "3.5.22",
+    "vue-router": "4.5.1",
+    "lucide-vue-next": "0.544.0"
+  },
+  "devDependencies": {
+    "vite": "6.4.1",
+    "typescript": "5.8.3",
+    "vue-tsc": "2.2.12",
+    "vitest": "3.2.6",
+    "@vitejs/plugin-vue": "5.2.4",
+    "playwright-core": "1.56.1"
+  }
+}
