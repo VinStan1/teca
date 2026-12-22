@@ -433,6 +433,31 @@ async function test(){
  const ungraded=await get('items?condition=Da+valutare')
  assert(ungraded.items.some(x=>x.id===untyped))
  console.log('Condizioni, schede da classificare, editor, elenco, blocco e azzeramento OK')
+ const longSeries='Le avventure della compagnia dei viaggiatori attraverso le città invisibili · Collezione illustrata in edizione speciale'
+ await addDemo({series:longSeries,number:'012 bis',title:'Il ritorno'})
+ await addDemo({series:longSeries,number:'0'})
+ const seriesQuery='/fumetti?series='+encodeURIComponent(longSeries)
+ for(const [w,h] of [[1366,768],[390,844]]){
+   await page.setViewportSize({width:w,height:h})
+   for(const [mode,path] of [['gallery',seriesQuery],['dense',seriesQuery+'&dense=1'],['table',seriesQuery+'&view=list'],['home','/']]){
+     await go(path)
+     const caption=page.locator('article .caption').filter({hasText:'Il ritorno'}).first()
+     await caption.waitFor()
+     const number=caption.locator('.issue-number')
+     assert.equal(await number.innerText(),'N. 012 bis')
+     assert.equal(await caption.locator('h3').getAttribute('title'),longSeries)
+     assert.equal(await page.locator('.issue-number').filter({hasText:/^N\. 0$/}).count(),1)
+     assert(await caption.evaluate(el=>{
+       const title=el.querySelector('h3').getBoundingClientRect()
+       const n=el.querySelector('.issue-number')
+       const box=n.getBoundingClientRect()
+       return box.top>=title.bottom && box.height>0 && n.scrollWidth<=n.clientWidth && n.scrollHeight<=n.clientHeight+1
+     }),mode+' '+w)
+     await caption.scrollIntoViewIfNeeded()
+     await shot('number-'+mode+'-'+w)
+   }
+ }
+ console.log('Numero su riga autonoma per collane lunghe in galleria, compatta, tabella e home OK')
  assert.deepEqual(faults,[])
  }catch(e){console.error('UI',await page.locator('body').innerText().then(x=>x.slice(-1000)).catch(()=>''),faults);await page.screenshot({path:out+'/error.png'}).catch(()=>{});throw e}
  finally{await browser.close()}

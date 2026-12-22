@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Rules from './Rules.vue'
 import SeriesGrid from './SeriesGrid.vue'
+import ItemCaption from './ItemCaption.vue'
 import ConditionSelect from './ConditionSelect.vue'
 import { estimateLabels } from './valuation'
 import { computed, ref, watch } from 'vue'
@@ -401,14 +402,7 @@ function compare(mode: string) {
             ><Images />{{ x.images }}</span
           ><Heart v-if="x.favorite" class="heart" />
         </div>
-        <div class="caption">
-          <h3 :title="x.title">
-            {{ x.series || x.title }}
-            <b v-if="x.series && x.number">N. {{ x.number }}</b>
-          </h3>
-          <small v-if="x.series && x.title !== x.series + ' ' + x.number">{{
-            x.title
-          }}</small>
+        <ItemCaption :item="x">
           <div class="tiny">
             <span :class="{ rust: x.state === 'pending' }">{{
               x.state === 'pending' ? 'Da verificare' : kinds[x.kind]
@@ -417,7 +411,7 @@ function compare(mode: string) {
             ><span v-if="x.twins > 1"> · Foto identica</span
             ><span v-if="x.role && x.role !== 'altro'"> · {{ x.role }}</span>
           </div>
-        </div>
+        </ItemCaption>
         <template v-if="list"
           ><span>{{ x.code }}</span
           ><span class="condition-cell">

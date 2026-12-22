@@ -572,17 +572,25 @@ article h3 {
   font-size: 15px;
   overflow-wrap: anywhere;
 }
-.caption h3,
-.caption small,
-.home h3 {
+.caption h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.caption small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.caption b {
+.issue-number {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 15px;
   font-weight: 650;
   color: var(--pine);
-  margin-left: 4px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 .tick {
   position: absolute;

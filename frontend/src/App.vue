@@ -44,6 +44,7 @@ import {
   type Item,
 } from './lib'
 import Browse from './Browse.vue'
+import ItemCaption from './ItemCaption.vue'
 import SeriesGrid from './SeriesGrid.vue'
 import Analytics from './Analytics.vue'
 import Cataloguing from './Cataloguing.vue'
@@ -336,10 +337,11 @@ onUnmounted(() => {
                   loading="lazy"
                 /><Images v-else />
               </div>
-              <h3>{{ x.title }}</h3>
-              <small>{{
-                x.state === 'pending' ? 'Da verificare' : x.code
-              }}</small>
+              <ItemCaption :item="x">
+                <small>{{
+                  x.state === 'pending' ? 'Da verificare' : x.code
+                }}</small>
+              </ItemCaption>
             </article>
           </div></template
         ></template
