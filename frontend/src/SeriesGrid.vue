@@ -13,7 +13,7 @@ const visible = computed(() => {
 function remember(series: string) {
   if (!series || state.job.status === 'running') return
   state.last = series
-  api('action', { action: 'settings', values: { last: series } }).catch(e => notify(e.message))
+  if (state.access === 'local') api('action', { action: 'settings', values: { last: series } }).catch(e => notify(e.message))
 }
 </script>
 
@@ -25,7 +25,7 @@ function remember(series: string) {
       <button v-if="search" class="plain" aria-label="Cancella filtro" @click="search = ''"><X /></button>
     </div>
     <small>{{ visible.length }} {{ visible.length === 1 ? 'collana' : 'collane' }}</small>
-    <router-link v-if="series.length" class="button primary push"
+    <router-link v-if="series.length && state.access !== 'read'" class="button primary push"
       :to="{path:'/catalogazione', query:visible.length===1 ? {series:visible[0].series} : {}}">
       <BookOpenCheck />Catalogazione assistita
     </router-link>
@@ -62,7 +62,7 @@ function remember(series: string) {
     <BookOpen />
     <h2>{{ search ? 'Nessuna collana trovata' : 'Ancora nessun albo' }}</h2>
     <button v-if="search" @click="search = ''">Mostra tutte</button>
-    <router-link v-else to="/importa">Importa scansioni</router-link>
+      <router-link v-else-if="state.access === 'local'" to="/importa">Importa scansioni</router-link>
   </div>
 </template>
 

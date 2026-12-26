@@ -22,11 +22,15 @@ import {
   media,
   zoom,
   updateText,
+  money,
+  range,
+  type PriceReference,
   type Photo,
 } from './lib'
 const route = useRoute(),
   router = useRouter()
 const { mode, item } = s.editor
+const price: PriceReference | undefined = s.editor.price
 const quick = mode === 'estimate'
 const updating = mode === 'edit' || quick
 const fresh = (kind = 'book') => ({
@@ -47,6 +51,16 @@ const data = ref<Obj>(
         ),
 )
 const draft = ref(valuationDraft(data.value))
+if (price) {
+  const amount = (price.cents / 100).toFixed(2)
+  draft.value = valuationDraft({ low: amount, high: amount })
+  data.value.stamp = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Rome',
+  }).format(new Date(price.checked))
+  const source = `${price.source} · prezzo richiesto ${money(price.cents)} · ${updateText(price.checked)} · ${price.url}`
+  if (!data.value.note?.includes(source))
+    data.value.note = [data.value.note, source].filter(Boolean).join(' · ')
+}
 const limits = computed(() => bounds(draft.value))
 const priceError = computed(() => validationError(draft.value))
 const wasValued = updating && [item.data.low, item.data.high].some(
@@ -294,6 +308,11 @@ async function submit(
     </section>
     <section v-if="!reference" class="block valuation">
       <h3>Valore stimato dell’esemplare</h3>
+      <div v-if="price" class="notice">
+        <strong>Bozza da verificare</strong>
+        <p>{{ price.source }} chiede {{ money(price.cents) }}. Controlla edizione e condizioni e modifica la stima prima di salvare.</p>
+        <small v-if="currentEstimate">Stima attuale · {{ range(currentEstimate) }}</small>
+      </div>
       <small v-if="currentEstimate && currentEstimate.estimate_kind !== 'missing'">
         Ultimo aggiornamento · {{ updateText(currentEstimate.created) }}
       </small>

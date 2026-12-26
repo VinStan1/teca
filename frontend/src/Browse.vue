@@ -194,7 +194,7 @@ function compare(mode: string) {
     </div>
     <div class="push row">
       <router-link
-        v-if="!bin && (q.series || q.no_series) && path !== '/monete'"
+        v-if="s.access !== 'read' && !bin && (q.series || q.no_series) && path !== '/monete'"
         class="button primary"
         :to="{path: '/catalogazione', query: { series: String(q.series || '') }}"
       ><BookOpenCheck />Cataloga collana</router-link>
@@ -215,7 +215,7 @@ function compare(mode: string) {
     </div>
   </div>
   <template v-if="grouping"
-    ><div class="panel"><Rules aliases /></div>
+    ><div v-if="s.access !== 'read'" class="panel"><Rules aliases /></div>
     <SeriesGrid :series="series" /></template
   >
   <template v-else>
@@ -255,7 +255,7 @@ function compare(mode: string) {
         <Layers />{{ q.aggregate ? 'Per scheda' : 'Singoli elementi' }}
       </button>
       <button
-        v-if="!q.aggregate"
+        v-if="s.access !== 'read' && !q.aggregate"
         @click="all(false)"
         class="plain"
         :disabled="!results.total"
@@ -355,7 +355,7 @@ function compare(mode: string) {
       <Images />
       <h2>{{ active.length ? 'Nessun risultato' : 'Nessun elemento' }}</h2>
       <p v-if="active.length">Prova a rimuovere un filtro.</p>
-      <button v-else-if="!bin" @click="edit()">Aggiungi alla collezione</button>
+      <button v-else-if="s.access !== 'read' && !bin" @click="edit()">Aggiungi alla collezione</button>
     </div>
     <div
       :class="[
@@ -380,6 +380,7 @@ function compare(mode: string) {
         @keydown.enter="open(x)"
       >
         <button
+          v-if="s.access !== 'read'"
           role="checkbox"
           :aria-checked="s.selected.includes(x.id)"
           class="tick"
@@ -388,6 +389,7 @@ function compare(mode: string) {
         >
           <Check v-if="s.selected.includes(x.id)" />
         </button>
+        <div v-else-if="list" aria-hidden="true"></div>
         <div class="frame" :class="x.kind">
           <img
             v-if="x.photo && x.status === 'ok'"
@@ -416,7 +418,7 @@ function compare(mode: string) {
           ><span>{{ x.code }}</span
           ><span class="condition-cell">
             <ConditionSelect
-              v-if="!bin && !(q.aggregate && x.siblings > 1)"
+              v-if="s.access !== 'read' && !bin && !(q.aggregate && x.siblings > 1)"
               :kind="x.kind" :model-value="x.condition" :record="x"
               :label="'Condizioni ' + x.code"
             />

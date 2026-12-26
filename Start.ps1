@@ -8,6 +8,11 @@ function Test-TecaHealth {
     try {return (Invoke-RestMethod "$url/api/v1/health" -TimeoutSec 3).app -eq 'Teca'} catch {return $false}
 }
 if(!(Test-TecaHealth)){
+    . .\Network.ps1
+    $lanSetting=Get-Content .env -Encoding UTF8 | Select-String '^TECA_LAN_IP='
+    if($lanSetting){
+        $env:TECA_LAN_IP=Get-TecaPrivateAddress $lanSetting.ToString().Split('=')[1].Trim("'")
+    }else{$env:TECA_LAN_IP='127.0.0.1'}
     $client=New-Object Net.Sockets.TcpClient
     try{$client.Connect('127.0.0.1',[int]$port)}catch{}
     $busy=$client.Connected

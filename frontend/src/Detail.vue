@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { estimateLabels } from './valuation'
 import ConditionSelect from './ConditionSelect.vue'
+import PriceSearch from './PriceSearch.vue'
 import {
   ChevronLeft,
   ChevronRight,
@@ -58,7 +59,7 @@ const photos = computed<Photo[]>(
   () => x.value?.photos.filter((f: Photo) => !f.detached) || [],
 )
 const p = computed(() => photos.value[index.value] || photos.value[0])
-const live = computed(() => ['pending', 'confirmed'].includes(x.value?.state))
+const live = computed(() => s.access !== 'read' && ['pending', 'confirmed'].includes(x.value?.state))
 const costs = computed(() => x.value?.history.find((e: Obj) => e.current))
 function back() {
   if (window.history.state?.back === s.back) router.back()
@@ -329,7 +330,7 @@ function compare(other: number, mode: string) {
           </details></template
         >
         <button
-          v-for="a in x.photos.filter((z: Photo) => z.detached)"
+          v-for="a in x.photos.filter((z: Photo) => live && z.detached)"
           :key="a.id"
           @click="
             a.detached = 0;
@@ -353,7 +354,7 @@ function compare(other: number, mode: string) {
         </div>
         <h1>{{ x.title }}</h1>
         <div v-if="x.state === 'pending'" class="notice row">
-          Da verificare<button class="push" @click="operation('confirm')">
+          Da verificare<button v-if="live" class="push" @click="operation('confirm')">
             <Check />Conferma oggetto
           </button>
         </div>
@@ -381,7 +382,7 @@ function compare(other: number, mode: string) {
             <Trash2 />
           </button>
         </div>
-        <button v-if="x.state === 'trash'" @click="operation('restore')">
+        <button v-if="s.access !== 'read' && x.state === 'trash'" @click="operation('restore')">
           Ripristina dal cestino
         </button>
         <div class="row tools" v-if="x.siblings.length > 1">
@@ -393,7 +394,7 @@ function compare(other: number, mode: string) {
             :class="{ chosen: a.id === id }"
           >
             {{ JSON.parse(a.info).label || a.code }}</button
-          ><button
+          ><button v-if="live"
             @click="
               s.selected = x.siblings.map((a: Obj) => a.id);
               s.comparison = 'copies';
@@ -443,6 +444,11 @@ function compare(other: number, mode: string) {
               <small v-if="v.note">{{ v.note }}</small>
             </p>
           </details>
+          <PriceSearch
+            v-if="live && x.kind === 'book' && x.owned && x.state === 'confirmed'"
+            :key="[x.card, x.cardRev].join('-')"
+            :item="x"
+          />
         </div>
         <dl>
           <template v-for="[k, v] in display" :key="k"
@@ -474,20 +480,21 @@ function compare(other: number, mode: string) {
             </button>
           </div>
         </details>
-        <details v-if="x.kind !== 'coin'" :open="x.related.length > 0">
+        <details v-if="x.kind !== 'coin' && (live || x.related.length)" :open="x.related.length > 0">
           <summary>Collegamenti bibliografici</summary>
           <div v-for="a in x.related" :key="a.id" class="row block">
             <router-link v-if="a.item" :to="'/scheda/' + a.item">{{
               a.title
             }}</router-link
             ><span v-else>{{ a.title }} · Riferimento</span
-            ><button
+            ><button v-if="live"
               @click="action('unlink', { card: x.card, target: a.id })"
               aria-label="Scollega"
             >
               <X />
             </button>
           </div>
+          <template v-if="live">
           <button
             v-if="!refs.length"
             @click="api<Obj[]>('references').then((v) => (refs = v))"
@@ -513,6 +520,7 @@ function compare(other: number, mode: string) {
           ><button @click="link" :disabled="!newTitle && !target">
             Collega
           </button>
+          </template>
         </details>
         <details v-if="x.events.length" open>
           <summary>Storico e raggruppamenti</summary>
@@ -554,7 +562,7 @@ function compare(other: number, mode: string) {
                   {{ range(h) }} {{ h.note }}
                 </p>
               </details>
-              <template v-if="!e.undone && e.action === 'group'"
+              <template v-if="live && !e.undone && e.action === 'group'"
                 ><p>
                   Le immagini torneranno agli esemplari di origine. Scegli come
                   trattare le modifiche successive del principale.

@@ -7,7 +7,9 @@ function Confirm-TecaTest {
 $tag='teca-collaudo:1'
 $ui='teca-collaudo-ui:1'
 $isolated=@('-e','TECA_MODE=test','-e','TECA_HOME=/tmp/teca-test','-e','TECA_BACK=/tmp/teca-back','-e','TECA_SOURCE=/tmp/teca-scans')
-docker build -t $tag .
+$extra=@()
+if(Test-Path -LiteralPath .\teca-avg.pem){$extra=@('--secret','id=local_ca,src=teca-avg.pem')}
+docker build @extra -t $tag .
 Confirm-TecaTest
 docker build --target packages -t $ui .
 Confirm-TecaTest
@@ -29,7 +31,7 @@ if($Browser){
     $suites=@('tests.fixtures_source')
     if($Benchmark){$suites+='tests.benchmark'}
     foreach($module in $suites){
-        docker run --rm -d --name $name -p 127.0.0.1:18731:8000 @isolated $tag sh -ec "python -m $module; exec python -m uvicorn app.main:api --host 0.0.0.0 --port 8000 --no-access-log"
+        docker run --rm -d --name $name -p 127.0.0.1:18731:8000 -p 127.0.0.1:18743:8443 -e TECA_LAN_IP=192.168.77.42 -e TECA_LAN_HOME=/tmp/teca-lan @isolated $tag sh -ec "python -m $module; exec python -m uvicorn app.main:api --host 0.0.0.0 --port 8000 --no-access-log --no-proxy-headers"
         Confirm-TecaTest
         try{
             $ok=$false
@@ -39,6 +41,7 @@ if($Browser){
                 if($ok){break}
             }
             if(!$ok){throw 'Server delle prove non avviato.'}
+            if($module -eq 'tests.fixtures_source'){node .\tests\lan.cjs; Confirm-TecaTest}
             if($module -eq 'tests.benchmark'){node .\tests\browser.cjs benchmark}else{node .\tests\browser.cjs}
             Confirm-TecaTest
         }finally{docker stop $name}

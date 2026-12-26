@@ -9,6 +9,8 @@
 secrets/
 *.key
 *.pem
+*.crt
+*.cer
 *.p12
 *.pfx
 compose.override.yml

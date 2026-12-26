@@ -1,6 +1,7 @@
-param([string]$Source,[string]$Data,[string]$Backups,[int]$Port=0,[string]$SourceId)
+param([string]$Source,[string]$Data,[string]$Backups,[int]$Port=0,[string]$SourceId,[string]$LanIP)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
+. .\Network.ps1
 if(-not (Get-Command docker -ErrorAction SilentlyContinue)){throw 'Installa Docker Desktop per Windows, attiva i container Linux e riprova.'}
 docker compose version
 if($LASTEXITCODE){throw 'Serve Docker Compose v2. Aggiorna Docker Desktop.'}
@@ -18,6 +19,8 @@ if(!$SourceId){$SourceId=$config.TECA_SOURCE_ID}
 if(!$SourceId){$SourceId='primary'}
 if(!$Port){$Port=[int]$config.TECA_PORT}
 if(!$Port){$Port=8731}
+if(!$LanIP){$LanIP=$config.TECA_LAN_IP}
+$LanIP=Get-TecaPrivateAddress $LanIP
 if(!$Data){$Data=Join-Path $env:LOCALAPPDATA 'Teca'}
 if(!$Backups){$Backups=Join-Path $env:LOCALAPPDATA 'Teca-Backup'}
 if(!$Source){$Source=Join-Path (Split-Path $PSScriptRoot -Parent) 'scan_fumetti'}
@@ -36,6 +39,8 @@ if($SourceId -notmatch '^[a-zA-Z0-9_-]+$' -or $Port -lt 1024 -or $Port -gt 65535
 [IO.Directory]::CreateDirectory($paths[1]) | Out-Null
 [IO.Directory]::CreateDirectory($paths[2]) | Out-Null
 $cfg="TECA_SOURCE='$($paths[0])'`nTECA_DATA='$($paths[1])'`nTECA_BACK='$($paths[2])'`nTECA_PORT=$Port`nTECA_SOURCE_ID=$SourceId`n"
+$cfg+="TECA_LAN_IP=$LanIP`n"
+$env:TECA_LAN_IP=$LanIP
 [IO.File]::WriteAllText((Join-Path $PSScriptRoot '.env'),$cfg,[Text.UTF8Encoding]::new($false))
 docker compose build
 if($LASTEXITCODE){throw 'Build non riuscita. Verifica la connessione e ripeti Setup.ps1.'}

@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 import os, json, threading, shutil, re, sqlite3
 from pathlib import Path
-from fastapi import FastAPI, Request, UploadFile, HTTPException
+from fastapi import FastAPI, Request, UploadFile, HTTPException, Form
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
@@ -38,7 +38,8 @@ from .catalog import (
 )
 from .query import stats, find, facets, collections, bulk, analytics
 from .review import propose, suggestions
-from . import series_edit, sources
+from . import market, series_edit, sources
+from .lan import Settings, network
 from .parser import parse
 from .media import stage, register, original, cache, preview, full_image
 from .imports import inspect, preview_page, import_all, undo_batch
@@ -64,7 +65,9 @@ def loadjob():
 async def lifespan(app):
     init()
     loadjob()
+    network.init(app)
     yield
+    network.stop()
     stop.set()
 
 
@@ -74,14 +77,35 @@ P = "/api/v1"
 
 @api.middleware("http")
 async def local(request: Request, call_next):
+    response = await dispatch(request, call_next)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+    )
+    # A form POST needs a concrete same-origin Origin for the login check.
+    response.headers["Referrer-Policy"] = "same-origin" if request.scope.get("teca_lan") else "no-referrer"
+    response.headers["Cache-Control"] = (
+        "no-store" if request.scope.get("teca_lan") or "/media/" not in request.url.path else "private, max-age=3600"
+    )
+    return response
+
+
+async def dispatch(request: Request, call_next):
     host = request.headers.get("host", "")
-    if not re.fullmatch(r"(?:localhost|127\.0\.0\.1)(?::\d{1,5})?", host):
-        return Response(status_code=403)
-    if (
-        request.headers.get("origin", "http://" + host) != "http://" + host
-        or request.headers.get("sec-fetch-site") == "cross-site"
-    ):
-        return Response(status_code=403)
+    if request.scope.get("teca_lan"):
+        denied = network.authorize(request)
+        if denied is not None:
+            return denied
+        if request.state.access == "login":
+            return await call_next(request)
+    else:
+        request.state.access = "local"
+        if request.headers.get("sec-fetch-site") == "cross-site":
+            return Response(status_code=403)
+        if not re.fullmatch(r"(?:localhost|127\.0\.0\.1)(?::\d{1,5})?", host):
+            return Response(status_code=403)
+        if request.headers.get("origin", "http://" + host) != "http://" + host:
+            return Response(status_code=403)
     if request.method not in ("GET", "HEAD"):
         if request.headers.get("x-teca") != active():
             return JSONResponse(
@@ -89,16 +113,7 @@ async def local(request: Request, call_next):
             )
         if int(request.headers.get("content-length", 0)) > 512 * 1024 * 1024:
             return JSONResponse({"detail": "Invia al massimo 512 MB per volta."}, 413)
-    response = await call_next(request)
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
-    )
-    response.headers["Referrer-Policy"] = "no-referrer"
-    response.headers["Cache-Control"] = (
-        "no-store" if "/media/" not in request.url.path else "private, max-age=3600"
-    )
-    return response
+    return await call_next(request)
 
 
 @api.exception_handler(ValueError)
@@ -126,10 +141,39 @@ def health():
     return {"app": "Teca", "profile": active(), "mode": MODE}
 
 
+@api.post(P + "/session")
+def login(request: Request, password: str = Form()):
+    if request.state.access != "login":
+        raise HTTPException(403)
+    return network.login(password)
+
+
+@api.get(P + "/lan")
+def lan_status():
+    return network.status()
+
+
+@api.post(P + "/lan")
+def lan_change(body: Settings):
+    return network.configure(api, body)
+
+
+@api.get(P + "/lan/qr")
+def lan_qr():
+    return network.qr()
+
+
+@api.get(P + "/lan/root.crt")
+def lan_cert():
+    check(network.ready and (network.home / "root.crt").is_file(), "Attiva prima la LAN.")
+    return FileResponse(network.home / "root.crt", media_type="application/x-x509-ca-cert", filename="Teca-LAN.crt")
+
+
 @api.get(P + "/summary")
-def summary():
+def summary(request: Request):
     with db() as c:
         return {
+            "access": request.state.access,
             "stats": stats(c),
             "facets": facets(c),
             "conditions": setting(c, "conditions"),
@@ -156,6 +200,13 @@ def item(i: int):
         obj = detail(c, i)
         obj["matches"] = suggestions(c, obj)
         return obj
+
+
+@api.post(P + "/items/{i}/prices")
+def item_prices(i: int, body: market.Search):
+    with db() as c:
+        number = market.validate_item(current(c, i), body)
+    return market.lookup(body, number)
 
 
 @api.get(P + "/events/{i}")
@@ -359,15 +410,19 @@ class Command(BaseModel):
 
 
 @api.post(P + "/action")
-def action(input: Command):
+def action(input: Command, request: Request):
     global job
     d = input.model_dump()
     a = input.action
+    if request.state.access != "local" and a in ("switch", "undoBatch", "settings"):
+        raise HTTPException(403)
     with LOCK:
         writable()
         if a == "switch":
             check(d.get("profile") in storage()["profiles"], "Archivio non trovato")
             put(HOME / "active.json", d["profile"])
+            with network.lock:
+                network.sessions.clear()
             loadjob()
             return health()
         with db(write=True) as c:

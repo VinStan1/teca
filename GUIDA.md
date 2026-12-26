@@ -6,6 +6,14 @@ Avvia Docker Desktop in modalità container Linux. Quando è pronto, fai doppio 
 
 Chiudere la scheda del browser lascia il servizio in esecuzione. Per fermarlo, attendi la fine delle operazioni in corso oppure usa **Interrompi**, poi fai doppio clic su **Ferma Teca.cmd**. Per riaprire usa il normale comando di avvio.
 
+## Usare Teca dal telefono o da un secondo PC
+
+1. Dal PC principale apri [Backup e impostazioni](http://127.0.0.1:8731/archivio). Nella sezione **Accesso LAN** controlla lo stato e i permessi. Se la rete è spenta, scegli il livello, imposta la password al primo utilizzo e premi **Attiva LAN**. Il PC e Docker devono restare accesi.
+2. Collegati allo stesso Wi-Fi privato e inquadra il QR. Apri il link nel browser del telefono. Il QR contiene solo l’indirizzo. Se il browser riconosce la connessione HTTPS, accedi con la password. Non serve un’app sul telefono. La sessione dura al massimo 12 ore. Premi **Esci** per terminarla prima.
+3. Se il browser segnala un certificato non attendibile, verifica la connessione prima di inserire la password. Teca usa una propria autorità locale. Per chi vuole configurarla, il certificato pubblico è disponibile in **Primo accesso e certificato HTTPS** sul PC. Trasferisci il file `Teca-LAN.crt` solo con un canale fidato. Installare una radice estende la fiducia a tutti i certificati che firma. Su iPhone consulta la [guida Apple](https://support.apple.com/it-it/102390). Rimuovi la radice quando smetti di usare la funzione.
+4. **Sola lettura** permette di consultare anche foto, note, prezzi, dati di catalogo e Analytics. Chi accede può salvare copie dei file visualizzati. **Modifica completa** permette anche di aggiungere foto e oggetti, correggere e cestinare elementi. Profilo, importazioni da disco, backup, ripristino e gestione rete restano sul PC principale. Ogni cambio di permesso vale per tutti i dispositivi e richiede un nuovo accesso.
+5. Per fermare la condivisione scegli **Disattiva LAN**. Se il PC cambia IP, esegui il setup con il nuovo indirizzo privato e riattiva la LAN. Non aprire porte sul router. Usa una password unica e difficile da indovinare.
+
 ## Primo avvio su un altro PC
 
 Servono Docker Desktop con Compose v2 e PowerShell. Installa Docker Desktop, avvialo e attendi che il motore Linux sia pronto. Estrai il progetto in una cartella locale. Apri PowerShell in quella cartella. Il primo setup, le ricostruzioni e le ricerche facoltative nei cataloghi online possono richiedere Internet.
@@ -80,6 +88,14 @@ La scheda mostra la data e l’ora italiane dell’ultimo aggiornamento della st
 - Il **Prezzo pagato** è separato dalla valutazione. Puoi lasciarlo vuoto. Un importo pari a zero è un dato valido.
 
 Il riepilogo somma separatamente gli estremi per valuta. Con gli esempi sopra il totale è **45,50–55,50 €**. Ogni esemplare confermato e posseduto contribuisce una volta, con la sola stima corrente. Le precedenti sono consultabili in **Storico stime**. In **Esplora → Filtri → Tipo di stima** puoi distinguere importi precisi, fasce, fasce incomplete e copie senza stima.
+
+## Cercare prezzi nei negozi
+
+1. Apri la scheda di un albo confermato e in collezione, con collana e numero. Se hai nascosto le stime, scegli **Mostra stime**. Sotto il valore dell’esemplare apri **Cerca prezzi**.
+2. Controlla il titolo. Puoi accorciarlo o adattarlo alla grafia del negozio senza rinominare la collana. Teca toglie dal testo proposto le precisazioni finali tra parentesi quadre. Per una collana senza collegamento a GCD o Wikidata, spunta **Ho verificato la collana e il numero**.
+3. Premi **Cerca nei 3 negozi**. Solo a questo punto Teca invia il testo visibile e il numero del singolo albo a L’Antro dei Fumetti, iCollezionisti e Fumetteria.com. Evita dati privati nel testo. Ogni negozio mostra i risultati o segnala se il catalogo è irraggiungibile. Le ricerche identiche possono riusare i risultati per 10 minuti. Per confrontare eBay, **Cerca su eBay** apre la ricerca nel browser. Teca non scarica le pagine e non importa i risultati di eBay.
+4. Controlla l’offerta originale cliccando sul titolo. I prezzi sono richieste del negozio in euro, con spedizione esclusa. Una ristampa, un allegato mancante, l’edizione o le condizioni possono cambiare molto il valore. La ricerca controlla i primi 40 risultati per negozio e può non trovare un albo descritto diversamente. Nessun risultato lascia il valore invariato.
+5. Se la scheda è in euro, **Prepara stima** inserisce il prezzo in una bozza e aggiunge fonte, link e data del controllo alla nota. Puoi correggere l’importo, scegliere una fascia o chiudere. Solo **Salva** registra la stima nello storico e aggiorna Analytics. La data di riferimento della bozza è quella del controllo, l’ora di modifica del prezzo dipende dal salvataggio effettivo di un nuovo importo.
 
 ## Analytics
 

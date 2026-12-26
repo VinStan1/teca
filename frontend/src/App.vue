@@ -23,6 +23,7 @@ import {
   EyeOff,
   ArrowRight,
   LoaderCircle,
+  LogOut,
   Images,
   Check,
 } from 'lucide-vue-next'
@@ -37,6 +38,7 @@ import {
   params,
   media,
   close,
+  dirty,
   labels,
   launch,
   type Obj,
@@ -73,6 +75,17 @@ const navs = [
   ['/archivio', 'Backup e impostazioni', Archive],
 ]
 const home = ref<Obj>({ comics: [], coins: [], recent: [], favorites: [] })
+const remote = computed(() => s.access === 'read' || s.access === 'write')
+const blocked = (path: string) =>
+  (remote.value && ['/archivio', '/importa'].includes(path)) ||
+  (s.access === 'read' && path === '/catalogazione')
+const menu = computed(() => navs.filter(([url]) => !blocked(String(url))))
+async function logout() {
+  if (dirty.value && !confirm('Uscire senza salvare le modifiche?')) return
+  await fetch('/api/v1/logout', { method: 'POST' })
+  dirty.value = false
+  location.replace('/')
+}
 const bySeries = computed(() => r.query.view === 'series')
 const series = ref<Obj[]>([])
 const pageName = computed(() =>
@@ -166,6 +179,20 @@ function key(e: KeyboardEvent) {
 onMounted(async () => {
   window.addEventListener('keydown', key)
   await refresh()
+  if (remote.value) {
+    timer = window.setInterval(async () => {
+      try {
+        const check = await fetch('/api/v1/health')
+        if ([401, 403].includes(check.status)) {
+          dirty.value = false
+          location.replace('/')
+        }
+      } catch {
+        notify('Rete non disponibile. Controlla il Wi-Fi e l’accesso LAN.')
+      }
+    }, 15000)
+    return
+  }
   await poll()
   timer = window.setInterval(() => {
     if (s.job.status === 'running' || s.track) poll()
@@ -191,16 +218,17 @@ onUnmounted(() => {
         aria-label="Cerca nella collezione"
       /><kbd>/</kbd>
     </form>
-    <router-link class="button import" to="/importa" aria-label="Importa"
+    <router-link v-if="s.access === 'local'" class="button import" to="/importa" aria-label="Importa"
       ><FolderInput /><span>Importa</span></router-link
     >
-    <button class="primary" @click="edit()" aria-label="Aggiungi">
+    <button v-if="remote" @click="logout" aria-label="Esci da Teca" title="Esci da Teca"><LogOut />Esci</button>
+    <button v-if="s.access && s.access !== 'read'" class="primary" @click="edit()" aria-label="Aggiungi">
       <Plus /><span>Aggiungi</span>
     </button>
   </header>
   <div v-if="nav" class="shade mobile" @click="nav = false"></div>
   <aside :class="{ reveal: nav }">
-    <template v-for="([url, name, icon], i) in navs" :key="String(url)">
+    <template v-for="([url, name, icon], i) in menu" :key="String(url)">
       <small v-if="i === 0 || url === '/verifica'" class="eyebrow">{{
         i ? 'Gestione' : 'Biblioteca'
       }}</small>
@@ -217,6 +245,7 @@ onUnmounted(() => {
     </div>
   </aside>
   <main v-if="s.profile">
+    <small v-if="remote" class="eyebrow">LAN · {{ s.access === 'read' ? 'Sola lettura' : 'Modifica completa' }}</small>
     <div v-if="s.job.status === 'running'" class="notice row">
       <LoaderCircle class="spin" />{{ labels[s.job.action] }}
       <span
@@ -235,13 +264,15 @@ onUnmounted(() => {
       {{ s.job.error || 'Lavoro interrotto' }}
       <button @click="launch('resume')">Riprendi</button>
     </div>
-    <template v-if="path === '/'">
+    <p v-if="blocked(path)" class="notice">Pagina riservata al PC principale o a chi può modificare la raccolta. <router-link to="/">Torna alla collezione</router-link></p>
+    <template v-else-if="path === '/'">
       <div class="row heading">
         <div>
           <div class="eyebrow">Archivio privato</div>
           <h1>La collezione</h1>
         </div>
         <button
+          v-if="!remote"
           class="plain push"
           @click="action('settings', { values: { hidden: !s.hidden } })"
         >
@@ -349,8 +380,8 @@ onUnmounted(() => {
       <div v-if="!s.stats.total" class="empty">
         <BookOpen />
         <h2>Inizia la tua collezione</h2>
-        <p>Analizza una cartella di scansioni o aggiungi il primo pezzo.</p>
-        <router-link class="button primary" to="/importa"
+        <p v-if="!remote">Analizza una cartella di scansioni o aggiungi il primo pezzo.</p>
+        <router-link v-if="!remote" class="button primary" to="/importa"
           >Importa scansioni</router-link
         >
       </div>

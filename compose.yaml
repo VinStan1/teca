@@ -8,13 +8,17 @@ services:
     init: true
     ports:
       - "127.0.0.1:${TECA_PORT:-8731}:8000"
+      - "${TECA_LAN_IP:-127.0.0.1}:8743:8443"
     environment:
+      TECA_LAN_IP: ${TECA_LAN_IP:-127.0.0.1}
+      TECA_LAN_HOME: /lan
       HOST_DATA: ${TECA_DATA:?Esegui Setup.ps1}
       HOST_SOURCE: ${TECA_SOURCE:?Esegui Setup.ps1}
       HOST_BACK: ${TECA_BACK:?Esegui Setup.ps1}
       TECA_SOURCE_ID: ${TECA_SOURCE_ID:-primary}
       TZ: Europe/Rome
     volumes:
+      - teca-lan:/lan
       - type: bind
         source: ${TECA_SOURCE}
         target: /source
@@ -40,3 +44,5 @@ services:
       retries: 5
       start_period: 12s
     stop_grace_period: 30s
+volumes:
+  teca-lan:

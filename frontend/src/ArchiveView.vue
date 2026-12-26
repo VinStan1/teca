@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Rules from './Rules.vue'
+import LanSettings from './LanSettings.vue'
 import { ref, watch, computed } from 'vue'
 import {
   HardDrive,
@@ -287,6 +288,7 @@ async function setConditions() {
     </section>
   </template>
   <template v-else>
+    <LanSettings v-if="s.access === 'local'" />
     <div class="panels">
       <section class="panel">
         <div class="row">

@@ -120,6 +120,7 @@ export const costs = 'low high currency stamp note paid acquired'
 export const shared = 'tags description notes'
 export const state = reactive<Obj>({
   profile: '',
+  access: '',
   stats: {},
   facets: {},
   job: {},
@@ -209,6 +210,12 @@ export async function api<T = Obj>(path: string, body?: Obj): Promise<T> {
     body: body ? (upload ? body : JSON.stringify(body)) : undefined,
   })
   if (!r.ok) {
+    if (r.status === 401 && location.protocol === 'https:') {
+      dirty.value = false
+      location.replace('/')
+      throw Error('Accedi di nuovo a Teca.')
+    }
+    if (r.status === 403) throw Error('Operazione non consentita. Controlla l’accesso LAN sul PC.')
     const e = await r.json().catch(() => ({}))
     throw Error(e.detail || 'Operazione non riuscita. Riprova.')
   }
@@ -219,6 +226,7 @@ export async function refresh() {
   state.epoch++
 }
 export async function action(action: string, data: Obj = {}) {
+  if (state.access === 'read') throw Error('Accesso in sola lettura')
   const r = await api('action', { action, ...data })
   await refresh()
   return r
@@ -234,8 +242,15 @@ export async function perform(f: () => Promise<any>) {
     state.busy = false
   }
 }
-export function edit(mode = 'new', item: Obj = {}) {
-  state.editor = { mode, item }
+export interface PriceReference {
+  cents: number
+  source: string
+  checked: string
+  url: string
+}
+export function edit(mode = 'new', item: Obj = {}, price?: PriceReference) {
+  if (state.access === 'read') return
+  state.editor = { mode, item, price }
   state.modal = 'edit'
 }
 export function close() {

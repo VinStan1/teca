@@ -874,6 +874,7 @@ details small {
 .valuebox {
   background: #e8ece4;
   color: var(--pine);
+  overflow-wrap: anywhere;
 }
 .dialog:has(.quick-valuation) {
   width: min(670px, 96vw);

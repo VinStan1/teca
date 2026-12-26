@@ -37,7 +37,15 @@ Il Dockerfile multistadio usa immagini Node 22 e Python 3.12 fissate per digest.
 | `main.py` e `cli.py` | Servizio HTTP locale, stato dei lavori e comandi di amministrazione |
 | `frontend/src` | Router, stato Vue reattivo, registro dei campi, griglia, lettore, confronto, editor e gestione archivio |
 
-Il filesystem del container è in sola lettura salvo `/tmp`, `/data` e `/backups`. `/source` è montato in sola lettura. Il codice non accetta un percorso da leggere tramite HTTP. Le richieste di modifica richiedono l’intestazione del profilo attivo e superano i controlli di Host e Origin. L’app è pensata per un PC personale. Nessuna autenticazione è prevista per l’uso in rete.
+Il filesystem del container è in sola lettura salvo `/tmp`, `/data`, `/lan` e `/backups`. La sorgente `/source` è in sola lettura. Le modifiche al catalogo richiedono l’intestazione del profilo attivo e superano i controlli di Host e Origin.
+
+## Accesso LAN
+
+L’interfaccia amministrativa resta su loopback. `Network.ps1` individua un solo IPv4 privato su una rete Windows privata con gateway. Puoi specificarlo con `Setup.ps1 -LanIP 192.168.1.10`. Per mantenere solo l’accesso dal PC usa `-LanIP 127.0.0.1`. Il normale avvio verifica il profilo prima di avviare un container fermo. Configura la rete solo sul Wi-Fi domestico, senza inoltro di porte sul router. Quando porti il PC altrove, arresta il servizio prima di cambiare rete.
+
+Compose riserva la porta TCP 8743 sull’indirizzo configurato e la collega alla porta 8443 del container. Al primo avvio la LAN è spenta. Attivandola in **Backup e impostazioni**, il processo avvia un secondo listener Uvicorn HTTPS. Il listener identifica le richieste remote indipendentemente dagli header del client. Condivide database, lock e servizio di catalogazione con l’app locale. Mantieni un solo worker. Il QR contiene esclusivamente l’URL. Quando la LAN è spenta il listener HTTPS è fermo anche se Docker riserva ancora la porta.
+
+Il volume Docker `teca-lan` conserva la modalità, l’IPv4, un verificatore PBKDF2 con sale casuale e il materiale TLS dell’installazione. Non rientra nei backup della collezione. Rimuovere il volume richiede una nuova configurazione e un nuovo certificato sui dispositivi. Le sessioni in memoria durano al massimo 12 ore, tramite cookie Secure, HttpOnly e SameSite Strict. Cambiando modalità, password o profilo e riavviando il server si revocano gli accessi. Dopo sei tentativi falliti in un minuto viene temporaneamente limitato il login. Il permesso è comune a chi conosce la password. Vedi la [guida pratica](GUIDA.md) per collegare i dispositivi.
 
 Il profilo iniziale è `personal`. Ogni profilo contiene `catalog.sqlite`, `originals`, `cache` e `tmp`. I percorsi interni degli originali derivano dall’hash e sono sempre relativi al profilo. L’identità di un’occorrenza combina sorgente, percorso e versione del contenuto. I profili ripristinati ricevono un nuovo identificatore. Le preferenze e i dati fondamentali sono in SQLite. L’analisi di lavoro e lo stato dell’ultimo job sono file locali rigenerabili.
 
@@ -63,6 +71,16 @@ La pagina `/catalogazione` offre la correzione manuale offline e la ricerca onli
 
 `series_edit.py` limita le modifiche al nome e ai dati editoriali delle schede di albi attivi. `POST /api/v1/series/preview` calcola le differenze. L'approvazione su `/series/apply` ricalcola l'anteprima nella transazione di scrittura e richiede il medesimo identificativo di proposta. Le modifiche intervenute su schede, appartenenza ai gruppi o alias invalidano la proposta. L'operazione controlla anche le collisioni con la destinazione. Gli identificativi di fonte e i generi sono nei campi flessibili delle schede. L'ultima operazione annullabile è conservata nelle impostazioni del profilo tramite `lastSeriesChange`. `GET /api/v1/series/history` restituisce il riepilogo e `POST /api/v1/series/undo` esegue il ripristino con controllo delle revisioni. Non occorre migrare il database.
 
+## Ricerca prezzi
+
+Nella scheda di un albo, `PriceSearch.vue` interroga su richiesta `POST /api/v1/items/{i}/prices` una volta per negozio. L’endpoint verifica possesso, conferma, tipo, revisione e collana collegata o verificata manualmente. Ricava il numero dalla scheda e chiude la transazione prima della chiamata HTTPS. Sono supportati numeri interi con eventuale lettera, bis o ter.
+
+`backend/app/market.py` consulta gli endpoint pubblici [WooCommerce Store API](https://developer.woocommerce.com/docs/apis/store-api/resources-endpoints/products) di L’Antro dei Fumetti, iCollezionisti e Fumetteria.com. Le destinazioni sono fisse, senza redirect. Il servizio filtra titolo, numero, disponibilità e prezzo intero in centesimi di euro. Esclude i lotti riconosciuti e accetta solo link del negozio. Restano da verificare manualmente edizione, allegati e stato della copia. Ogni negozio ha un limite di una richiesta alla volta e almeno due secondi tra gli avvii. La cache in memoria riusa fino a 96 risultati per 10 minuti. Il servizio non esegue scansioni in background e non consulta eBay. Il link eBay è una normale ricerca aperta dall’utente nel browser.
+
+I risultati non sono salvati in SQLite. L’utente può trasferire un prezzo richiesto nell’editor di stima, modificarlo e salvarlo con una nota sulla fonte. Le ricerche non aggiornano lo storico e non incidono sui totali. Le stime in valute diverse dall’euro restano separate.
+
+Su PC con ispezione HTTPS, Docker potrebbe non riconoscere la CA locale già attendibile in Windows. In questo caso si può montare il solo certificato pubblico in sola lettura in `/etc/ssl/certs/<subject_hash>.0` con `compose.override.yaml` e impostare `SSL_CERT_DIR=/etc/ssl/certs` nel servizio. Usa il valore di `openssl x509 -subject_hash -noout` del certificato. Mantieni la verifica TLS attiva. Sia l’override sia i file PEM restano esclusi da Git.
+
 ## Analytics
 
 La pagina `/analytics` usa `GET /api/v1/analytics`. Il servizio restituisce una riga per copia attiva posseduta, senza gallerie, percorsi o note. Gli importi sono centesimi interi o null. Le stime storiche restano fuori dai calcoli. Per i nuovi prezzi pagati senza stima, `paidCurrency` conserva la valuta nei dati della copia.
@@ -80,7 +98,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Test.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Test.ps1 -Browser -Benchmark
 ```
 
-Le prove usano container temporanei e profili sotto `/tmp/teca-*`. Non montano le directory personali. Il primo comando esegue build, Ruff per i controlli F, pytest, Vitest e controllo TypeScript. La variante con browser richiede Chrome, Node locale e la porta libera 18731. Playwright proviene dalla build isolata. I report di prova sono sotto `reports`, esclusa da Git. La prova blocca richieste del browser a origini esterne. Gli altri test girano con rete Docker disattivata.
+Le prove usano container temporanei e profili sotto `/tmp/teca-*`. Non montano le directory personali. Il primo comando esegue build, Ruff per i controlli F, pytest, Vitest e controllo TypeScript. La variante con browser richiede Chrome, Node locale e le porte locali 18731 e 18743. Playwright proviene dalla build isolata. I report di prova sono sotto `reports`, esclusa da Git. La prova LAN usa un certificato temporaneo e un indirizzo di prova rediretto a loopback. Gli altri test girano con rete Docker disattivata.
 
 Il comando seguente avvia, solo su richiesta, una collezione sintetica di 10.000 elementi leggeri in un container temporaneo. Apri `http://127.0.0.1:18732`. Arresta la demo con `docker stop teca-demo`. La demo non monta dati personali.
 
@@ -92,6 +110,4 @@ docker run --rm -d --name teca-demo -p 127.0.0.1:18732:8000 -e TECA_MODE=test -e
 
 Per introdurre una terza categoria, ad esempio francobolli, aggiungi `stamp_item` a `KINDS`, aggiorna il vincolo tramite una nuova migrazione Alembic con backup preventivo e aggiungi i campi specialistici a `CARD` con le rispettive validazioni. Estendi `kinds`, `registry` e `fields` in `lib.ts`, la scala condizioni e le viste di navigazione e dettaglio. Adegua il filtro Fumetti per includere solo le tipologie fumettistiche. Aggiungi un parser dedicato se serve, poi testa salvataggio, filtri, esportazione e ripristino.
 
-Per una futura LAN mantieni un solo servizio proprietario dei file e il database sul disco locale del computer ospitante. Prima di esporlo occorrono autenticazione, autorizzazioni per operazione, TLS, sessioni protette, controllo CSRF, limiti sulle operazioni amministrative e regole di rete esplicite. Non condividere SQLite come file di rete.
-
-La versione attuale lavora con una sorgente montata alla volta. Il passaggio di cartella e disco backup avviene dal setup. I numeri dedotti, i suggerimenti e le collane sono da confermare. Non sono inclusi OCR, confronto percettivo, ricerca delle lacune, tema scuro, importazione specialistica numismatica o autenticazione LAN. Il lettore mostra la prima pagina dei TIFF multipagina. L’originale completo rimane scaricabile. Limiti di decodifica e formato possono produrre segnaposto. Gli upload manuali supportano fino a 512 MiB per richiesta, il servizio di importazione limita il singolo file a 2 GiB. La prova su 10.000 elementi riutilizza le stesse immagini e non misura la decodifica di 10.000 scansioni ad alta risoluzione.
+La versione attuale lavora con una sorgente montata alla volta. Il passaggio di cartella e disco backup avviene dal setup. I numeri dedotti, i suggerimenti e le collane sono da confermare. Non sono inclusi OCR, confronto percettivo, ricerca delle lacune, tema scuro o importazione specialistica numismatica. Il lettore mostra la prima pagina dei TIFF multipagina. L’originale completo rimane scaricabile. Limiti di decodifica e formato possono produrre segnaposto. Gli upload manuali supportano fino a 512 MiB per richiesta, il servizio di importazione limita il singolo file a 2 GiB. La prova su 10.000 elementi riutilizza le stesse immagini e non misura la decodifica di 10.000 scansioni ad alta risoluzione.

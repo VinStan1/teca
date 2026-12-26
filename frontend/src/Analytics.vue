@@ -181,7 +181,7 @@ watch(ordered, list => { if (list.length <= f.groupPage * groupLimit) f.groupPag
         <div class="eyebrow">La collezione</div>
         <h1>Analytics</h1>
       </div>
-      <button class="push" @click="action('settings', { values: { hidden: !state.hidden } })">
+      <button v-if="state.access === 'local'" class="push" @click="action('settings', { values: { hidden: !state.hidden } })">
         <component :is="state.hidden ? Eye : EyeOff" />
         {{ state.hidden ? 'Mostra stime' : 'Nascondi stime' }}
       </button>
